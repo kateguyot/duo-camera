@@ -1,0 +1,11 @@
+{
+  "name": "Duo Camera",
+  "short_name": "Duo Camera",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#08090b",
+  "theme_color": "#08090b",
+  "description": "A full-screen camera viewfinder for iPhone Duo."
+}
