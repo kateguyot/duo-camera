@@ -18,7 +18,7 @@
     button,select,input { font:inherit; }
     button { touch-action:manipulation; }
     #app { position:relative; width:100%; height:100%; height:100dvh; overflow:hidden; background:#050608; }
-    #preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#090a0d; transform:scale(var(--zoom,1)) rotate(var(--preview-rotation, 90deg)); transform-origin:center center; }
+    #preview { position:absolute; width:100dvh; height:100vw; left:50%; top:50%; right:auto; bottom:auto; margin:0; object-fit:cover; background:#090a0d; transform:translate(-50%,-50%) rotate(-90deg) scale(var(--zoom,1)); transform-origin:center center; }
     #canvas { display:none; }
     .shade { position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,rgba(0,0,0,.52),transparent 23%,transparent 68%,rgba(0,0,0,.65)); }
     .top { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:16px; right:16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -62,22 +62,21 @@
     #saveActions button { border:0; border-radius:999px; padding:12px 18px; font-weight:700; }
     #shareSaved { background:#fff; color:#111; }
     #closeSaved { background:#333; color:#fff; }
-    /* The device's reported orientation is deliberately treated as the opposite. */
+    /* Reverse the control layout to match the rotated camera preview. */
     @media (orientation:portrait) {
-      .bottom { left:auto; right:12px; top:50%; bottom:auto; width:min(190px,32vw); padding:0; transform:translateY(-50%); gap:10px; }
+      .bottom { left:0; right:0; top:auto; bottom:max(12px,env(safe-area-inset-bottom)); width:auto; padding:0 18px; transform:none; flex-direction:column; gap:10px; }
+      .controls { width:min(600px,100%); grid-template-columns:1fr 1.3fr 1fr; }
+      .controls .side:first-child { display:flex; }
+      .capture { width:68px; height:68px; }
+      #settings { left:12px; right:12px; top:auto; bottom:max(104px,calc(env(safe-area-inset-bottom) + 96px)); width:auto; max-width:560px; max-height:65%; }
+    }
+    @media (orientation:landscape) {
+      .bottom { left:auto; right:12px; top:50%; bottom:auto; width:min(190px,32vw); padding:0; transform:translateY(-50%); flex-direction:column; gap:10px; }
       .controls { width:100%; grid-template-columns:1fr; gap:8px; }
       .controls .side:first-child { display:none; }
       .capture { width:64px; height:64px; }
       .top { right:12px; left:12px; }
-      #settings { left:12px; right:auto; top:12px; bottom:12px; width:min(430px,62vw); max-height:none; }
-    }
-    @media (orientation:landscape) {
-      .bottom { left:0; right:0; top:auto; bottom:max(12px,env(safe-area-inset-bottom)); width:auto; padding:0 18px; transform:none; flex-direction:column; gap:10px; }
-      .controls { width:min(600px,100%); grid-template-columns:1fr 1.3fr 1fr; }
-      .controls .side:first-child { display:flex; }
-      .top { top:max(8px,env(safe-area-inset-top)); }
-      #status { top:58px; }
-      #settings { left:12px; right:12px; top:auto; bottom:max(104px,calc(env(safe-area-inset-bottom) + 96px)); width:auto; max-height:65%; }
+      #settings { left:12px; right:auto; top:12px; bottom:12px; width:min(430px,62vw); max-width:none; max-height:none; }
     }
   </style>
 </head>
@@ -173,6 +172,9 @@
   let pendingFile = null;
   let pendingUrl = null;
   let toastTimer = null;
+
+  // Counter-clockwise 90 degrees: swap portrait and landscape output.
+  const REVERSE_ROTATION = -Math.PI / 2;
 
   function status(text) { $('status').textContent = text; }
 
