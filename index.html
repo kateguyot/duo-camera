@@ -18,7 +18,7 @@
     button,select,input { font:inherit; }
     button { touch-action:manipulation; }
     #app { position:relative; width:100%; height:100%; height:100dvh; overflow:hidden; background:#050608; }
-    #preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#090a0d; transform:scale(var(--zoom,1)); }
+    #preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#090a0d; transform:scale(var(--zoom,1)) rotate(var(--preview-rotation, 90deg)); transform-origin:center center; }
     #canvas { display:none; }
     .shade { position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,rgba(0,0,0,.52),transparent 23%,transparent 68%,rgba(0,0,0,.65)); }
     .top { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:16px; right:16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
@@ -62,12 +62,22 @@
     #saveActions button { border:0; border-radius:999px; padding:12px 18px; font-weight:700; }
     #shareSaved { background:#fff; color:#111; }
     #closeSaved { background:#333; color:#fff; }
-    @media (orientation:portrait) { .bottom { gap:10px; } .controls { width:100%; } }
+    /* The device's reported orientation is deliberately treated as the opposite. */
+    @media (orientation:portrait) {
+      .bottom { left:auto; right:12px; top:50%; bottom:auto; width:min(190px,32vw); padding:0; transform:translateY(-50%); gap:10px; }
+      .controls { width:100%; grid-template-columns:1fr; gap:8px; }
+      .controls .side:first-child { display:none; }
+      .capture { width:64px; height:64px; }
+      .top { right:12px; left:12px; }
+      #settings { left:12px; right:auto; top:12px; bottom:12px; width:min(430px,62vw); max-height:none; }
+    }
     @media (orientation:landscape) {
-      .bottom { bottom:max(10px,env(safe-area-inset-bottom)); }
+      .bottom { left:0; right:0; top:auto; bottom:max(12px,env(safe-area-inset-bottom)); width:auto; padding:0 18px; transform:none; flex-direction:column; gap:10px; }
+      .controls { width:min(600px,100%); grid-template-columns:1fr 1.3fr 1fr; }
+      .controls .side:first-child { display:flex; }
       .top { top:max(8px,env(safe-area-inset-top)); }
       #status { top:58px; }
-      #settings { bottom:max(104px,calc(env(safe-area-inset-bottom) + 96px)); }
+      #settings { left:12px; right:12px; top:auto; bottom:max(104px,calc(env(safe-area-inset-bottom) + 96px)); width:auto; max-height:65%; }
     }
   </style>
 </head>
@@ -90,9 +100,9 @@
     <div class="settinghead"><span>CAMERA SETTINGS</span><button class="iconbtn" id="closeSettings" aria-label="Close settings" style="width:32px;height:32px">×</button></div>
     <div class="settingrow"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="4" step=".1" value="1"><span id="zoomVal">1.0×</span></div>
     <div class="settingrow"><label for="exposure">Exposure</label><input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><span id="exposureVal">0</span></div>
-    <div class="settingrow"><label for="ratio">Aspect ratio</label><select id="ratio"><option value="source">Original</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="screen">Screen shape</option></select><span></span></div>
+    <div class="settingrow"><label for="ratio">Aspect ratio</label><select id="ratio"><option value="source">Original</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="1:1">1:1</option></select><span></span></div>
     <div class="settingrow"><label for="fit">Preview</label><select id="fit"><option value="cover">Fill screen (crop)</option><option value="contain">Show entire image</option></select><span></span></div>
-    <p class="help">Camera controls depend on what iOS exposes to the browser. True ultra-wide zoom is available only if the active camera exposes a zoom range below 1×. Video mode requests microphone access only when you press Record.</p>
+    <p class="help">Orientation is intentionally reversed: holding the phone vertically produces landscape captures, and holding it horizontally produces portrait captures. True ultra-wide zoom is available only if the active camera exposes a zoom range below 1×. Video mode requests microphone access only when you press Record.</p>
   </section>
 
   <div class="bottom">
@@ -395,9 +405,20 @@
       const crop = getCrop(video.videoWidth, video.videoHeight);
       const maxEdge = 2560;
       const downscale = Math.min(1, maxEdge / Math.max(crop.sw, crop.sh));
-      canvas.width = Math.max(1, Math.round(crop.sw * downscale));
-      canvas.height = Math.max(1, Math.round(crop.sh * downscale));
-      ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, canvas.width, canvas.height);
+      const sourceWidth = Math.max(1, Math.round(crop.sw * downscale));
+      const sourceHeight = Math.max(1, Math.round(crop.sh * downscale));
+      // Swap output dimensions and rotate the actual pixels, not just the preview.
+      canvas.width = sourceHeight;
+      canvas.height = sourceWidth;
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      ctx.rotate(REVERSE_ROTATION);
+      ctx.drawImage(
+        video,
+        crop.sx, crop.sy, crop.sw, crop.sh,
+        -sourceWidth / 2, -sourceHeight / 2, sourceWidth, sourceHeight
+      );
+      ctx.restore();
 
       canvas.toBlob(blob => {
         if (!blob) {
