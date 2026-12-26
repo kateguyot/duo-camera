@@ -11,53 +11,60 @@
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>Duo Camera</title>
   <style>
-    :root { color-scheme: dark; --panel:rgba(12,14,18,.82); --line:rgba(255,255,255,.16); --accent:#f4c66a; }
+    :root { color-scheme:dark; --panel:rgba(12,14,18,.82); --line:rgba(255,255,255,.16); --accent:#f4c66a; }
     * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
     html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#050608; color:#fff; font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
     body { padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
     button,select,input { font:inherit; }
+    button { touch-action:manipulation; }
     #app { position:relative; width:100%; height:100%; height:100dvh; overflow:hidden; background:#050608; }
     #preview { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; background:#090a0d; transform:scale(var(--zoom,1)); }
     #canvas { display:none; }
     .shade { position:absolute; inset:0; pointer-events:none; background:linear-gradient(180deg,rgba(0,0,0,.52),transparent 23%,transparent 68%,rgba(0,0,0,.65)); }
     .top { position:absolute; z-index:2; top:max(12px,env(safe-area-inset-top)); left:16px; right:16px; display:flex; align-items:center; justify-content:space-between; gap:10px; }
-    .brand { font-size:12px; font-weight:800; letter-spacing:.18em; color:#fff; text-shadow:0 1px 8px #000; }
+    .brand { font-size:12px; font-weight:800; letter-spacing:.18em; text-shadow:0 1px 8px #000; }
     .topright { display:flex; gap:8px; }
     .pill,.iconbtn,.modebtn,.capture { border:1px solid var(--line); color:white; background:var(--panel); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); }
     .pill { border-radius:999px; padding:9px 13px; font-size:12px; }
     .iconbtn { width:42px; height:42px; border-radius:50%; display:grid; place-items:center; font-size:18px; }
     button:disabled { opacity:.38; }
     #status { position:absolute; z-index:2; top:70px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.55); padding:7px 12px; border-radius:20px; font-size:12px; white-space:nowrap; max-width:90%; overflow:hidden; text-overflow:ellipsis; }
-    #focusRing { position:absolute; z-index:3; width:64px; height:64px; border:1.5px solid var(--accent); border-radius:8px; display:none; pointer-events:none; transform:translate(-50%,-50%); box-shadow:0 0 0 1px rgba(0,0,0,.2); }
+    #focusRing { position:absolute; z-index:3; width:64px; height:64px; border:1.5px solid var(--accent); border-radius:8px; display:none; pointer-events:none; transform:translate(-50%,-50%); }
     .bottom { position:absolute; z-index:2; left:0; right:0; bottom:max(14px,env(safe-area-inset-bottom)); padding:0 18px; display:flex; flex-direction:column; align-items:center; gap:14px; }
     .modes { display:flex; gap:7px; padding:5px; border:1px solid var(--line); border-radius:999px; background:var(--panel); backdrop-filter:blur(16px); }
     .modebtn { border:0; background:transparent; border-radius:999px; padding:8px 15px; font-size:12px; color:#bbb; }
     .modebtn.active { background:#fff; color:#111; font-weight:700; }
     .controls { width:min(600px,100%); display:grid; grid-template-columns:1fr 1.3fr 1fr; align-items:center; gap:12px; }
-    .side { display:flex; justify-content:center; gap:12px; align-items:center; }
+    .side { display:flex; justify-content:center; align-items:center; }
     .capture { width:72px; height:72px; border-radius:50%; border:4px solid rgba(255,255,255,.92); background:rgba(255,255,255,.18); display:grid; place-items:center; padding:5px; }
     .capture span { display:block; width:100%; height:100%; border-radius:50%; background:#fff; }
     .capture.recording span { background:#ed4444; border-radius:10px; width:27px; height:27px; }
     .smalllabel { font-size:10px; color:#eee; text-shadow:0 1px 5px #000; text-align:center; }
-    #settings { position:absolute; z-index:5; left:12px; right:12px; bottom:max(112px,calc(env(safe-area-inset-bottom) + 108px)); margin:auto; max-width:560px; padding:16px; border:1px solid var(--line); border-radius:18px; background:rgba(13,15,19,.94); backdrop-filter:blur(20px); display:none; box-shadow:0 12px 50px #0009; }
+    #settings { position:absolute; z-index:5; left:12px; right:12px; bottom:max(112px,calc(env(safe-area-inset-bottom) + 108px)); margin:auto; max-width:560px; max-height:65%; overflow:auto; padding:16px; border:1px solid var(--line); border-radius:18px; background:rgba(13,15,19,.96); backdrop-filter:blur(20px); display:none; box-shadow:0 12px 50px #0009; }
     #settings.open { display:block; }
-    .settingrow { display:grid; grid-template-columns:100px 1fr 40px; align-items:center; gap:10px; margin:13px 0; font-size:13px; }
+    .settingrow { display:grid; grid-template-columns:100px minmax(0,1fr) 40px; align-items:center; gap:10px; margin:13px 0; font-size:13px; }
+    .settingrow select { width:100%; min-width:0; color:#fff; background:#24272d; border:1px solid #555; border-radius:8px; padding:8px; }
     input[type=range] { width:100%; accent-color:var(--accent); }
     .settinghead { display:flex; justify-content:space-between; align-items:center; font-weight:700; }
+    .help { font-size:11px; color:#aaa; line-height:1.45; margin:12px 0 0; }
     #message { position:absolute; z-index:8; inset:0; display:flex; align-items:center; justify-content:center; padding:28px; background:rgba(0,0,0,.84); text-align:center; }
+    #message[hidden] { display:none; }
     #message .card { max-width:440px; }
     #message h1 { font-size:23px; margin:0 0 10px; }
     #message p { color:#c8c8c8; line-height:1.5; font-size:14px; }
     #start { margin-top:10px; border:0; border-radius:999px; padding:14px 22px; background:#fff; color:#111; font-weight:800; }
-    #toast { position:absolute; z-index:10; bottom:130px; left:50%; transform:translateX(-50%); background:#fff; color:#111; border-radius:999px; padding:10px 15px; font-size:12px; display:none; white-space:nowrap; }
-    #fileInput { display:none; }
-    @media (orientation:portrait) {
-      .bottom { gap:10px; }
-      .controls { width:100%; }
-      #settings { bottom:max(110px,calc(env(safe-area-inset-bottom) + 100px)); }
-    }
+    #toast { position:absolute; z-index:10; bottom:130px; left:50%; transform:translateX(-50%); background:#fff; color:#111; border-radius:999px; padding:10px 15px; font-size:12px; display:none; white-space:nowrap; max-width:90%; }
+    #savePanel { position:absolute; z-index:12; inset:0; display:none; align-items:center; justify-content:center; padding:22px; background:rgba(0,0,0,.92); }
+    #savePanel.open { display:flex; }
+    #saveCard { width:min(560px,100%); max-height:90%; display:flex; flex-direction:column; gap:12px; align-items:center; }
+    #savedPreview { max-width:100%; max-height:65vh; object-fit:contain; border-radius:12px; }
+    #saveActions { display:flex; gap:10px; }
+    #saveActions button { border:0; border-radius:999px; padding:12px 18px; font-weight:700; }
+    #shareSaved { background:#fff; color:#111; }
+    #closeSaved { background:#333; color:#fff; }
+    @media (orientation:portrait) { .bottom { gap:10px; } .controls { width:100%; } }
     @media (orientation:landscape) {
-      .bottom { left:0; right:0; bottom:max(10px,env(safe-area-inset-bottom)); }
+      .bottom { bottom:max(10px,env(safe-area-inset-bottom)); }
       .top { top:max(8px,env(safe-area-inset-top)); }
       #status { top:58px; }
       #settings { bottom:max(104px,calc(env(safe-area-inset-bottom) + 96px)); }
@@ -72,28 +79,29 @@
   <div class="top">
     <div class="brand">DUO CAMERA</div>
     <div class="topright">
-      <button class="pill" id="flashBtn" aria-label="Flash">⚡ OFF</button>
+      <button class="pill" id="flashBtn" aria-label="Flash" disabled>⚡ N/A</button>
       <button class="iconbtn" id="settingsBtn" aria-label="Camera settings">⚙</button>
     </div>
   </div>
-  <div id="status">Ready to start camera</div>
+  <div id="status">Starting camera…</div>
   <div id="focusRing"></div>
-  <section id="settings">
-    <div class="settinghead"><span>CAMERA SETTINGS</span><button class="iconbtn" id="closeSettings" style="width:32px;height:32px">×</button></div>
-    <div class="settingrow"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="4" step=".1" value="1"><span id="zoomVal">1×</span></div>
+
+  <section id="settings" aria-label="Camera settings">
+    <div class="settinghead"><span>CAMERA SETTINGS</span><button class="iconbtn" id="closeSettings" aria-label="Close settings" style="width:32px;height:32px">×</button></div>
+    <div class="settingrow"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="4" step=".1" value="1"><span id="zoomVal">1.0×</span></div>
     <div class="settingrow"><label for="exposure">Exposure</label><input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><span id="exposureVal">0</span></div>
     <div class="settingrow"><label for="ratio">Aspect ratio</label><select id="ratio"><option value="source">Original</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="screen">Screen shape</option></select><span></span></div>
     <div class="settingrow"><label for="fit">Preview</label><select id="fit"><option value="cover">Fill screen (crop)</option><option value="contain">Show entire image</option></select><span></span></div>
-    <div class="settingrow"><label for="quality">Photo size</label>
-    <p style="font-size:11px;color:#aaa;line-height:1.45;margin-bottom:0">Zoom, flash, focus and exposure depend on what Safari exposes for the active camera. Tap the preview to request focus where supported.</p>
+    <p class="help">Camera controls depend on what iOS exposes to the browser. True ultra-wide zoom is available only if the active camera exposes a zoom range below 1×. Video mode requests microphone access only when you press Record.</p>
   </section>
+
   <div class="bottom">
     <div class="modes">
       <button class="modebtn active" data-mode="photo">PHOTO</button>
       <button class="modebtn" data-mode="video">VIDEO</button>
     </div>
     <div class="controls">
-      <div class="side"><button class="iconbtn" id="galleryBtn" aria-label="Choose recent file">▧</button></div>
+      <div class="side"></div>
       <div style="display:flex;flex-direction:column;align-items:center;gap:5px">
         <button class="capture" id="captureBtn" aria-label="Take photo or start recording"><span></span></button>
         <div class="smalllabel" id="captureLabel">TAP TO CAPTURE</div>
@@ -101,280 +109,492 @@
       <div class="side"><button class="iconbtn" id="switchBtn" aria-label="Switch camera">⇄</button></div>
     </div>
   </div>
-  <input id="fileInput" type="file" accept="image/*,video/*">
-  <div id="toast"></div>
+
+  <div id="toast" role="status" aria-live="polite"></div>
   <div id="message">
     <div class="card">
       <h1>Duo Camera</h1>
-      <p>A full-screen camera for your unfolded iPhone. Allow camera access when prompted. For video, allow microphone access too.</p>
-      <p id="compatNote" style="font-size:12px;color:#aaa">Use Safari over HTTPS. Camera access is not available from a local file.</p>
+      <p>Allow camera access when prompted. Video mode asks for microphone access only when you start recording.</p>
+      <p id="compatNote" style="font-size:12px;color:#aaa">Camera access requires Safari or a compatible browser over HTTPS.</p>
       <button id="start">TAP TO START CAMERA</button>
     </div>
   </div>
+
+  <div id="savePanel" role="dialog" aria-modal="true" aria-label="Save captured media">
+    <div id="saveCard">
+      <div id="savedName" class="smalllabel">PHOTO READY</div>
+      <img id="savedPreview" alt="Captured photo preview">
+      <video id="savedVideo" controls playsinline style="display:none;max-width:100%;max-height:65vh"></video>
+      <div id="saveActions">
+        <button id="shareSaved">SAVE / SHARE</button>
+        <button id="closeSaved">CLOSE</button>
+      </div>
+      <div class="help">On iPhone, choose Save Image or Save Video in the Share sheet to add it to Photos.</div>
+    </div>
+  </div>
 </div>
+
 <script>
 (() => {
-  const video = document.getElementById('preview');
-  const canvas = document.getElementById('canvas');
-  const ctx = canvas.getContext('2d');
-  const message = document.getElementById('message');
-  const statusEl = document.getElementById('status');
-  const toastEl = document.getElementById('toast');
-  const captureBtn = document.getElementById('captureBtn');
-  const captureLabel = document.getElementById('captureLabel');
-  const focusRing = document.getElementById('focusRing');
-  let stream = null, facing = 'environment', mode = 'photo', recorder = null, chunks = [], recording = false;
-  let flashOn = false, zoomValue = 1, exposureValue = 0, digitalZoom = 1, currentTrack = null, cameraStarting = false, activeFacing = null;
-  let lastBlobUrl = null;
+  'use strict';
 
-  function status(s) { statusEl.textContent = s; }
-  function toast(s) { toastEl.textContent=s; toastEl.style.display='block'; clearTimeout(toast.timer); toast.timer=setTimeout(()=>toastEl.style.display='none',2300); }
-  async function setMode(m) {
-    if (recording) return;
-    mode=m;
-    document.querySelectorAll('.modebtn').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));
-    captureLabel.textContent = m==='photo' ? 'TAP TO CAPTURE' : 'TAP TO RECORD';
-    // Request microphone access only when the user enters video mode.
-    if (stream && m==='video' && !stream.getAudioTracks().length) {
-      status('Enabling microphone for video…');
-      await startCamera();
-    }
+  const $ = id => document.getElementById(id);
+  const video = $('preview');
+  const canvas = $('canvas');
+  const ctx = canvas.getContext('2d');
+  const message = $('message');
+  const captureBtn = $('captureBtn');
+  const captureLabel = $('captureLabel');
+  const focusRing = $('focusRing');
+
+  let stream = null;
+  let currentTrack = null;
+  let facing = 'environment';
+  let activeFacing = null;
+  let mode = 'photo';
+  let cameraStarting = false;
+  let zoomValue = 1;
+  let exposureValue = 0;
+  let nativeZoomActive = false;
+  let flashOn = false;
+  let recorder = null;
+  let recording = false;
+  let recordingAudioStream = null;
+  let pendingFile = null;
+  let pendingUrl = null;
+  let toastTimer = null;
+
+  function status(text) { $('status').textContent = text; }
+
+  function toast(text) {
+    $('toast').textContent = text;
+    $('toast').style.display = 'block';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => $('toast').style.display = 'none', 2800);
   }
+
+  function capabilities() {
+    try { return currentTrack?.getCapabilities?.() || {}; }
+    catch (_) { return {}; }
+  }
+
+  function stopTracks(mediaStream) {
+    if (mediaStream) mediaStream.getTracks().forEach(track => {
+      try { track.stop(); } catch (_) {}
+    });
+  }
+
   async function startCamera() {
-    if (!navigator.mediaDevices?.getUserMedia) {
-      status('Camera unavailable in this browser');
-      toast('Open this app in Safari over HTTPS.');
-      return;
-    }
     if (cameraStarting) return;
 
-    if (stream && activeFacing === facing &&
-    stream.getVideoTracks().some(t=>t.readyState==='live') &&
-    (mode !== 'video' || stream.getAudioTracks().length > 0)) {
-  try {
-    await video.play();
-    message.style.display='none';
-    return;
-  } catch(e) {}
-}
+    if (!navigator.mediaDevices?.getUserMedia || !window.isSecureContext) {
+      status('Camera unavailable');
+      $('compatNote').textContent = 'Open this app from its HTTPS website in Safari.';
+      message.hidden = false;
+      return;
+    }
 
-cameraStarting = true;
-    if (stream) stream.getTracks().forEach(t=>t.stop());
+    const liveVideo = stream?.getVideoTracks?.().some(track => track.readyState === 'live');
+    if (liveVideo && activeFacing === facing) {
+      try {
+        await video.play();
+        message.hidden = true;
+        return;
+      } catch (_) {}
+    }
+
+    cameraStarting = true;
+    const oldStream = stream;
+    stream = null;
+    currentTrack = null;
+    activeFacing = null;
+    stopTracks(oldStream);
+
     try {
-      stream = await navigator.mediaDevices.getUserMedia({
-        audio: mode==='video',
-        video: { facingMode: { ideal: facing }, width:{ideal:3840}, height:{ideal:2160} }
+      const newStream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: {
+          facingMode: { ideal: facing },
+          width: { ideal: 1920 },
+          height: { ideal: 1080 }
+        }
       });
-      video.srcObject=stream;
-      currentTrack=stream.getVideoTracks()[0];
+
+      stream = newStream;
+      currentTrack = newStream.getVideoTracks()[0];
+      if (!currentTrack) throw new Error('No video track was returned.');
+
       activeFacing = facing;
+      video.srcObject = newStream;
       await video.play();
-      message.style.display='none';
-      status(facing==='environment'?'REAR CAMERA':'FRONT CAMERA');
-      applyZoom();
-      applyExposure();
+
+      message.hidden = true;
+      status(facing === 'environment' ? 'REAR CAMERA' : 'FRONT CAMERA');
+      flashOn = false;
+      $('flashBtn').textContent = '⚡ OFF';
       updateFlashAvailability();
       configureZoomRange();
-    } catch(e) {
-      let msg = e.name==='NotAllowedError' ? 'Camera permission was denied. Check Safari website permissions.' :
-        e.name==='NotFoundError' ? 'No compatible camera was found.' : 'Could not open camera: '+e.message;
-      status(msg); message.style.display='flex';
+      applyZoom();
+      applyExposure();
+    } catch (error) {
+      stopTracks(stream);
+      stream = null;
+      currentTrack = null;
+      activeFacing = null;
+      const explanation = error.name === 'NotAllowedError'
+        ? 'Camera permission was denied. Check the browser or Home Screen app permissions.'
+        : error.name === 'NotFoundError'
+          ? 'No compatible camera was found.'
+          : 'Could not open camera: ' + (error.message || error.name);
+      status(explanation);
+      message.hidden = false;
+    } finally {
       cameraStarting = false;
     }
   }
-  async function switchCamera() {
-    if (recording) { toast('Stop recording before switching cameras.'); return; }
-    facing=facing==='environment'?'user':'environment';
-    await startCamera();
-  }
-  function getCaps() { try { return currentTrack?.getCapabilities?.() || {}; } catch { return {}; } }
+
   function configureZoomRange() {
-  cameraStarting = false;
-  const range = document.getElementById('zoom');
-  const caps = currentTrack?.getCapabilities?.() || {};
-  const z = caps.zoom;
+    const range = $('zoom');
+    const zoom = capabilities().zoom;
+    nativeZoomActive = !!zoom;
+    range.min = zoom && zoom.min < 1 ? String(zoom.min) : '1';
+    range.max = zoom ? String(Math.max(4, zoom.max)) : '4';
 
-  range.min = z && z.min < 1 ? String(z.min) : '1';
-  range.max = z ? String(Math.max(4, z.max)) : '4';
-
-  if (zoomValue < Number(range.min)) {
-    zoomValue = Number(range.min);
+    zoomValue = Math.max(Number(range.min), Math.min(Number(range.max), zoomValue));
+    range.value = String(zoomValue);
+    $('zoomVal').textContent = zoomValue.toFixed(1) + '×';
   }
 
-  range.value = String(zoomValue);
-  document.getElementById('zoomVal').textContent =
-    zoomValue.toFixed(1) + '×';
-}
   function applyZoom() {
     if (!currentTrack) return;
-    const caps=getCaps();
-    const z=caps.zoom;
-    if (z) {
-      const val=Math.max(z.min,Math.min(z.max,zoomValue));
-      currentTrack.applyConstraints({advanced:[{zoom:val}]}).catch(()=>{});
-      video.style.setProperty('--zoom',1);
-      digitalZoom=1;
+    const zoom = capabilities().zoom;
+    if (zoom) {
+      const value = Math.max(zoom.min, Math.min(zoom.max, zoomValue));
+      currentTrack.applyConstraints({ advanced: [{ zoom: value }] }).catch(() => {});
+      video.style.setProperty('--zoom', '1');
+      nativeZoomActive = true;
     } else {
-      digitalZoom=zoomValue;
-      video.style.setProperty('--zoom',digitalZoom);
+      nativeZoomActive = false;
+      video.style.setProperty('--zoom', String(zoomValue));
     }
   }
+
   function applyExposure() {
     if (!currentTrack) return;
-    const caps=getCaps();
-    if (caps.exposureCompensation) currentTrack.applyConstraints({advanced:[{exposureCompensation:exposureValue}]}).catch(()=>{});
-  }
-  function updateFlashAvailability() {
-    const caps=getCaps();
-    document.getElementById('flashBtn').disabled=!caps.torch;
-    if (!caps.torch) document.getElementById('flashBtn').textContent='⚡ N/A';
-  }
-  async function toggleFlash() {
-    if (!currentTrack || !getCaps().torch) { toast('Flash control is not exposed by this camera.'); return; }
-    flashOn=!flashOn;
-    try { await currentTrack.applyConstraints({advanced:[{torch:flashOn}]}); document.getElementById('flashBtn').textContent=flashOn?'⚡ ON':'⚡ OFF'; }
-    catch { flashOn=false; toast('Flash is unavailable.'); }
-  }
-  function snapshot() {
-  if (!video.videoWidth) {
-    toast('Camera is not ready yet.');
-    return;
-  }
-
-  const scale = Math.max(1, zoomValue);
-  const vw = video.videoWidth;
-  const vh = video.videoHeight;
-
-  let sw = vw / scale;
-  let sh = vh / scale;
-
-  const ratio = document.getElementById('ratio').value;
-  let target = sw / sh;
-
-  if (ratio === '4:3') target = 4 / 3;
-  else if (ratio === '16:9') target = 16 / 9;
-  else if (ratio === '1:1') target = 1;
-  else if (ratio === 'screen') target = innerWidth / innerHeight;
-
-  if (ratio !== 'source') {
-    if (sw / sh > target) {
-      sw = sh * target;
-    } else {
-      sh = sw / target;
+    const caps = capabilities();
+    if (caps.exposureCompensation) {
+      currentTrack.applyConstraints({ advanced: [{ exposureCompensation: exposureValue }] }).catch(() => {});
     }
   }
 
-  const sx = (vw - sw) / 2;
-  const sy = (vh - sh) / 2;
+  function updateFlashAvailability() {
+    const available = !!capabilities().torch;
+    $('flashBtn').disabled = !available;
+    if (!available) $('flashBtn').textContent = '⚡ N/A';
+  }
 
-  canvas.width = Math.round(sw);
-  canvas.height = Math.round(sh);
+  async function toggleFlash() {
+    if (!currentTrack || !capabilities().torch) {
+      toast('Flash control is not available for this camera.');
+      return;
+    }
+    const next = !flashOn;
+    try {
+      await currentTrack.applyConstraints({ advanced: [{ torch: next }] });
+      flashOn = next;
+      $('flashBtn').textContent = flashOn ? '⚡ ON' : '⚡ OFF';
+    } catch (_) {
+      flashOn = false;
+      $('flashBtn').textContent = '⚡ OFF';
+      toast('Flash is unavailable.');
+    }
+  }
 
-  ctx.drawImage(
-    video,
-    sx, sy, sw, sh,
-    0, 0, canvas.width, canvas.height
-  );
+  function getCrop(videoWidth, videoHeight) {
+    const nativeZoom = nativeZoomActive ? 1 : Math.max(1, zoomValue);
+    let width = videoWidth / nativeZoom;
+    let height = videoHeight / nativeZoom;
+    const ratioChoice = $('ratio').value;
+    let targetRatio = width / height;
 
-  canvas.toBlob(async blob => {
-    if (!blob) {
-      toast('Could not create photo.');
+    if (ratioChoice === '4:3') targetRatio = 4 / 3;
+    else if (ratioChoice === '16:9') targetRatio = 16 / 9;
+    else if (ratioChoice === '1:1') targetRatio = 1;
+    else if (ratioChoice === 'screen') targetRatio = window.innerWidth / window.innerHeight;
+
+    if (ratioChoice !== 'source') {
+      if (width / height > targetRatio) width = height * targetRatio;
+      else height = width / targetRatio;
+    }
+
+    return {
+      sx: (videoWidth - width) / 2,
+      sy: (videoHeight - height) / 2,
+      sw: width,
+      sh: height
+    };
+  }
+
+  function showSavePanel(blob, name, kind) {
+    if (pendingUrl) URL.revokeObjectURL(pendingUrl);
+    pendingUrl = URL.createObjectURL(blob);
+    pendingFile = new File([blob], name, { type: blob.type });
+    $('savedName').textContent = kind === 'photo' ? 'PHOTO READY' : 'VIDEO READY';
+    $('savedPreview').style.display = kind === 'photo' ? 'block' : 'none';
+    $('savedVideo').style.display = kind === 'video' ? 'block' : 'none';
+
+    if (kind === 'photo') {
+      $('savedPreview').src = pendingUrl;
+      $('savedVideo').pause();
+      $('savedVideo').removeAttribute('src');
+    } else {
+      $('savedVideo').src = pendingUrl;
+      $('savedVideo').load();
+      $('savedPreview').removeAttribute('src');
+    }
+    $('savePanel').classList.add('open');
+  }
+
+  function closeSavePanel() {
+    $('savePanel').classList.remove('open');
+    $('savedVideo').pause();
+  }
+
+  async function sharePendingFile() {
+    if (!pendingFile) return;
+    if (navigator.canShare && navigator.canShare({ files: [pendingFile] }) && navigator.share) {
+      try {
+        await navigator.share({ files: [pendingFile], title: pendingFile.name });
+        closeSavePanel();
+        return;
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+    }
+
+    const link = document.createElement('a');
+    link.href = pendingUrl;
+    link.download = pendingFile.name;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    toast('Download started. On iPhone, use Share to save to Photos if offered.');
+  }
+
+  function takePhoto() {
+    if (!stream || !currentTrack || currentTrack.readyState !== 'live') {
+      toast('Camera is not ready. Tap the start button if it appears.');
+      return;
+    }
+    if (!video.videoWidth || !video.videoHeight) {
+      toast('Camera image is still loading. Try again in a moment.');
       return;
     }
 
-    await saveBlob(
-      blob,
-      'duo-photo-' + Date.now() + '.jpg'
-    );
-  }, 'image/jpeg', 0.92);
-}
-  async function saveBlob(blob,name) {
-    const file=new File([blob],name,{type:blob.type});
-    if (navigator.canShare?.({files:[file]}) && navigator.share) {
-      try { await navigator.share({files:[file],title:name}); return; } catch(e) { if(e.name==='AbortError') return; }
-    }
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a'); a.href=url; a.download=name; a.click();
-    setTimeout(()=>URL.revokeObjectURL(url),5000);
-    toast('Saved to Downloads. Use Share to save to Photos if offered.');
-  }
-  function startRecording() {
-    if (!stream) { toast('Open the camera first.'); return; }
-    if (!window.MediaRecorder) { toast('Video recording is not supported in this browser.'); return; }
-    const types=['video/mp4','video/mp4;codecs=h264,aac','video/webm;codecs=vp8,opus','video/webm'];
-    const mime=types.find(t=>MediaRecorder.isTypeSupported?.(t)) || '';
     try {
-      recorder=new MediaRecorder(stream,mime?{mimeType:mime}:undefined);
-      chunks=[];
-      recorder.ondataavailable=e=>{if(e.data?.size)chunks.push(e.data);};
-      recorder.onstop=async()=>{
-        const type=recorder.mimeType||'video/mp4';
-        const blob=new Blob(chunks,{type});
-        const ext=type.includes('mp4')?'mp4':'webm';
-        await saveBlob(blob,'duo-video-'+Date.now()+'.'+ext);
-        captureBtn.classList.remove('recording');
-        captureLabel.textContent='TAP TO RECORD';
-        status('VIDEO READY');
-      };
-      recorder.start(250); recording=true;
-      captureBtn.classList.add('recording'); captureLabel.textContent='TAP TO STOP';
-      status('RECORDING VIDEO');
-    } catch(e) { toast('Could not start recording: '+e.message); }
-  }
-  function stopRecording() {
-    if (recorder && recording) { recording=false; recorder.stop(); }
-  }
-  document.getElementById('start').addEventListener('click',startCamera);
-  document.getElementById('fit').addEventListener('change',e=>{
-  video.style.objectFit=e.target.value;
-});
-  document.getElementById('switchBtn').addEventListener('click',switchCamera);
-  document.getElementById('flashBtn').addEventListener('click',toggleFlash);
-  captureBtn.addEventListener('click',()=>mode==='photo'?snapshot():(recording?stopRecording():startRecording()));
-  document.querySelectorAll('.modebtn').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
-  document.getElementById('settingsBtn').addEventListener('click',()=>document.getElementById('settings').classList.toggle('open'));
-  document.getElementById('closeSettings').addEventListener('click',()=>document.getElementById('settings').classList.remove('open'));
-  document.getElementById('zoom').addEventListener('input',e=>{zoomValue=Number(e.target.value);document.getElementById('zoomVal').textContent=zoomValue.toFixed(1)+'×';applyZoom();});
-  document.getElementById('exposure').addEventListener('input',e=>{exposureValue=Number(e.target.value);document.getElementById('exposureVal').textContent=exposureValue.toFixed(1);applyExposure();});
-  video.addEventListener('click',e=>{
-    const r=video.getBoundingClientRect();
-    focusRing.style.left=(e.clientX-r.left)+'px'; focusRing.style.top=(e.clientY-r.top)+'px'; focusRing.style.display='block';
-    setTimeout(()=>focusRing.style.display='none',900);
-    if (currentTrack) {
-      const caps=getCaps();
-      const advanced={};
-      if (caps.focusMode?.includes('single-shot')) advanced.focusMode='single-shot';
-      if (caps.exposureMode?.includes('continuous')) advanced.exposureMode='continuous';
-      if (Object.keys(advanced).length) currentTrack.applyConstraints({advanced:[advanced]}).catch(()=>{});
+      const crop = getCrop(video.videoWidth, video.videoHeight);
+      const maxEdge = 2560;
+      const downscale = Math.min(1, maxEdge / Math.max(crop.sw, crop.sh));
+      canvas.width = Math.max(1, Math.round(crop.sw * downscale));
+      canvas.height = Math.max(1, Math.round(crop.sh * downscale));
+      ctx.drawImage(video, crop.sx, crop.sy, crop.sw, crop.sh, 0, 0, canvas.width, canvas.height);
+
+      canvas.toBlob(blob => {
+        if (!blob) {
+          toast('Could not create the photo. Please try again.');
+          return;
+        }
+        showSavePanel(blob, 'duo-photo-' + Date.now() + '.jpg', 'photo');
+      }, 'image/jpeg', 0.92);
+    } catch (error) {
+      toast('Photo capture failed: ' + (error.message || 'unknown error'));
     }
-  });
-  document.getElementById('galleryBtn').addEventListener('click',()=>document.getElementById('fileInput').click());
-  document.getElementById('fileInput').addEventListener('change',e=>{
-    const f=e.target.files?.[0]; if(!f)return;
-    const u=URL.createObjectURL(f); const w=window.open(u,'_blank'); if(!w)toast('Popup blocked.'); e.target.value='';
-  });
-  document.addEventListener('visibilitychange',()=>{
-  if (document.hidden && recording) {
-    stopRecording();
   }
 
-  if (!document.hidden) {
-    if (stream && stream.getVideoTracks().some(t=>t.readyState==='live')) {
-      video.play().catch(()=>{});
-    } else {
+  async function startRecording() {
+    if (!stream || !currentTrack || currentTrack.readyState !== 'live') {
+      toast('Camera is not ready yet.');
+      return;
+    }
+    if (!window.MediaRecorder) {
+      toast('Video recording is not supported by this browser.');
+      return;
+    }
+    if (recording) return;
+
+    let audioStream = null;
+    try {
+      status('Requesting microphone…');
+      audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      recordingAudioStream = audioStream;
+
+      const tracks = [...stream.getVideoTracks(), ...audioStream.getAudioTracks()];
+      const recordingStream = new MediaStream(tracks);
+      const preferredTypes = [
+        'video/mp4;codecs=avc1,mp4a.40.2',
+        'video/mp4',
+        'video/webm;codecs=vp8,opus',
+        'video/webm'
+      ];
+      let mimeType = '';
+      if (window.MediaRecorder.isTypeSupported) {
+        mimeType = preferredTypes.find(type => MediaRecorder.isTypeSupported(type)) || '';
+      }
+
+      recorder = new MediaRecorder(recordingStream, mimeType ? { mimeType } : undefined);
+      const chunks = [];
+      recorder.ondataavailable = event => {
+        if (event.data && event.data.size) chunks.push(event.data);
+      };
+      recorder.onerror = () => toast('The video recorder encountered an error.');
+      recorder.onstop = () => {
+        const actualType = recorder.mimeType || mimeType || 'video/mp4';
+        const blob = new Blob(chunks, { type: actualType });
+        stopTracks(recordingAudioStream);
+        recordingAudioStream = null;
+        recording = false;
+        captureBtn.classList.remove('recording');
+        captureLabel.textContent = 'TAP TO RECORD';
+        status('VIDEO READY');
+        if (blob.size) {
+          const extension = actualType.includes('mp4') ? 'mp4' : 'webm';
+          showSavePanel(blob, 'duo-video-' + Date.now() + '.' + extension, 'video');
+        } else {
+          toast('No video data was created. Try recording again.');
+        }
+      };
+
+      recorder.start(500);
+      recording = true;
+      captureBtn.classList.add('recording');
+      captureLabel.textContent = 'TAP TO STOP';
+      status('RECORDING VIDEO');
+    } catch (error) {
+      stopTracks(audioStream);
+      recordingAudioStream = null;
+      recording = false;
+      captureBtn.classList.remove('recording');
+      captureLabel.textContent = 'TAP TO RECORD';
+      status('VIDEO MODE');
+      toast(error.name === 'NotAllowedError'
+        ? 'Microphone permission is needed to record video with sound.'
+        : 'Could not start recording: ' + (error.message || error.name));
+    }
+  }
+
+  function stopRecording() {
+    if (recorder && recording) {
+      recording = false;
+      captureLabel.textContent = 'SAVING VIDEO…';
+      status('FINALIZING VIDEO…');
+      try { recorder.stop(); }
+      catch (_) {
+        stopTracks(recordingAudioStream);
+        recordingAudioStream = null;
+        captureBtn.classList.remove('recording');
+        captureLabel.textContent = 'TAP TO RECORD';
+      }
+    }
+  }
+
+  async function switchCamera() {
+    if (recording || cameraStarting) {
+      toast('Stop recording before switching cameras.');
+      return;
+    }
+    facing = facing === 'environment' ? 'user' : 'environment';
+    await startCamera();
+  }
+
+  function setMode(nextMode) {
+    if (recording) return;
+    mode = nextMode;
+    document.querySelectorAll('.modebtn').forEach(button => {
+      button.classList.toggle('active', button.dataset.mode === mode);
+    });
+    captureLabel.textContent = mode === 'photo' ? 'TAP TO CAPTURE' : 'TAP TO RECORD';
+    status(mode === 'photo' ? (facing === 'environment' ? 'REAR CAMERA' : 'FRONT CAMERA') : 'VIDEO MODE — MIC OFF UNTIL RECORD');
+  }
+
+  $('start').addEventListener('click', startCamera);
+  $('switchBtn').addEventListener('click', switchCamera);
+  $('flashBtn').addEventListener('click', toggleFlash);
+  $('captureBtn').addEventListener('click', () => {
+    if (mode === 'photo') takePhoto();
+    else if (recording) stopRecording();
+    else startRecording();
+  });
+  document.querySelectorAll('.modebtn').forEach(button => {
+    button.addEventListener('click', () => setMode(button.dataset.mode));
+  });
+  $('settingsBtn').addEventListener('click', () => $('settings').classList.toggle('open'));
+  $('closeSettings').addEventListener('click', () => $('settings').classList.remove('open'));
+  $('zoom').addEventListener('input', event => {
+    zoomValue = Number(event.target.value);
+    $('zoomVal').textContent = zoomValue.toFixed(1) + '×';
+    applyZoom();
+  });
+  $('exposure').addEventListener('input', event => {
+    exposureValue = Number(event.target.value);
+    $('exposureVal').textContent = exposureValue.toFixed(1);
+    applyExposure();
+  });
+  $('fit').addEventListener('change', event => {
+    video.style.objectFit = event.target.value;
+  });
+  $('ratio').addEventListener('change', () => {});
+  $('flashBtn').addEventListener('contextmenu', event => event.preventDefault());
+
+  video.addEventListener('click', event => {
+    const rect = video.getBoundingClientRect();
+    focusRing.style.left = (event.clientX - rect.left) + 'px';
+    focusRing.style.top = (event.clientY - rect.top) + 'px';
+    focusRing.style.display = 'block';
+    setTimeout(() => { focusRing.style.display = 'none'; }, 900);
+
+    const caps = capabilities();
+    const advanced = {};
+    if (caps.focusMode?.includes('single-shot')) advanced.focusMode = 'single-shot';
+    if (caps.exposureMode?.includes('continuous')) advanced.exposureMode = 'continuous';
+    if (Object.keys(advanced).length) currentTrack?.applyConstraints({ advanced: [advanced] }).catch(() => {});
+  });
+
+  $('shareSaved').addEventListener('click', sharePendingFile);
+  $('closeSaved').addEventListener('click', closeSavePanel);
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && recording) stopRecording();
+    if (!document.hidden && stream?.getVideoTracks?.().some(track => track.readyState === 'live')) {
+      video.play().catch(() => {});
+    } else if (!document.hidden && !stream) {
       status('Resuming camera…');
       startCamera();
     }
+  });
+
+  window.addEventListener('pagehide', () => {
+    if (recording) {
+      try { recorder?.stop(); } catch (_) {}
+    }
+    stopTracks(recordingAudioStream);
+    stopTracks(stream);
+    recordingAudioStream = null;
+    stream = null;
+    currentTrack = null;
+  });
+
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
   }
-});
-  window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
-  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
-  if (!window.isSecureContext) document.getElementById('compatNote').textContent='Camera access requires HTTPS. Publish this app to a secure hosting service before opening it.';
-  else {
-  status('Starting camera…');
-  startCamera();
-}
-  if (screen.orientation?.lock) { /* Safari may not implement orientation locking; layout adapts to actual orientation. */ }
+
+  if (!window.isSecureContext) {
+    $('compatNote').textContent = 'Camera access requires HTTPS. Open the published GitHub Pages address.';
+    status('HTTPS required');
+    message.hidden = false;
+  } else {
+    status('Starting camera…');
+    startCamera();
+  }
 })();
 </script>
 </body>
