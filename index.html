@@ -82,7 +82,9 @@
     <div class="settinghead"><span>CAMERA SETTINGS</span><button class="iconbtn" id="closeSettings" style="width:32px;height:32px">×</button></div>
     <div class="settingrow"><label for="zoom">Zoom</label><input id="zoom" type="range" min="1" max="4" step=".1" value="1"><span id="zoomVal">1×</span></div>
     <div class="settingrow"><label for="exposure">Exposure</label><input id="exposure" type="range" min="-2" max="2" step=".1" value="0"><span id="exposureVal">0</span></div>
-    <div class="settingrow"><label for="quality">Photo size</label><select id="quality" style="background:#222;color:white;border:1px solid #555;border-radius:8px;padding:7px"><option value="1">Full resolution</option><option value=".85">Smaller file</option></select><span></span></div>
+    <div class="settingrow"><label for="ratio">Aspect ratio</label><select id="ratio"><option value="source">Original</option><option value="4:3">4:3</option><option value="16:9">16:9</option><option value="1:1">1:1</option><option value="screen">Screen shape</option></select><span></span></div>
+    <div class="settingrow"><label for="fit">Preview</label><select id="fit"><option value="cover">Fill screen (crop)</option><option value="contain">Show entire image</option></select><span></span></div>
+    <div class="settingrow"><label for="quality">Photo size</label>
     <p style="font-size:11px;color:#aaa;line-height:1.45;margin-bottom:0">Zoom, flash, focus and exposure depend on what Safari exposes for the active camera. Tap the preview to request focus where supported.</p>
   </section>
   <div class="bottom">
@@ -106,7 +108,7 @@
       <h1>Duo Camera</h1>
       <p>A full-screen camera for your unfolded iPhone. Allow camera access when prompted. For video, allow microphone access too.</p>
       <p id="compatNote" style="font-size:12px;color:#aaa">Use Safari over HTTPS. Camera access is not available from a local file.</p>
-      <button id="start">OPEN CAMERA</button>
+      <button id="start">TAP TO START CAMERA</button>
     </div>
   </div>
 </div>
@@ -122,7 +124,7 @@
   const captureLabel = document.getElementById('captureLabel');
   const focusRing = document.getElementById('focusRing');
   let stream = null, facing = 'environment', mode = 'photo', recorder = null, chunks = [], recording = false;
-  let flashOn = false, zoomValue = 1, exposureValue = 0, digitalZoom = 1, currentTrack = null;
+  let flashOn = false, zoomValue = 1, exposureValue = 0, digitalZoom = 1, currentTrack = null, cameraStarting = false;
   let lastBlobUrl = null;
 
   function status(s) { statusEl.textContent = s; }
@@ -144,6 +146,17 @@
       toast('Open this app in Safari over HTTPS.');
       return;
     }
+    if (cameraStarting) return;
+
+    if (stream && stream.getVideoTracks().some(t=>t.readyState==='live')) {
+  try {
+    await video.play();
+    message.style.display='none';
+    return;
+  } catch(e) {}
+}
+
+cameraStarting = true;
     if (stream) stream.getTracks().forEach(t=>t.stop());
     try {
       stream = await navigator.mediaDevices.getUserMedia({
@@ -158,10 +171,12 @@
       applyZoom();
       applyExposure();
       updateFlashAvailability();
+      configureZoomRange();
     } catch(e) {
       let msg = e.name==='NotAllowedError' ? 'Camera permission was denied. Check Safari website permissions.' :
         e.name==='NotFoundError' ? 'No compatible camera was found.' : 'Could not open camera: '+e.message;
       status(msg); message.style.display='flex';
+      cameraStarting = false;
     }
   }
   async function switchCamera() {
@@ -170,6 +185,23 @@
     await startCamera();
   }
   function getCaps() { try { return currentTrack?.getCapabilities?.() || {}; } catch { return {}; } }
+  function configureZoomRange() {
+  cameraStarting = false;
+  const range = document.getElementById('zoom');
+  const caps = currentTrack?.getCapabilities?.() || {};
+  const z = caps.zoom;
+
+  range.min = z && z.min < 1 ? String(z.min) : '1';
+  range.max = z ? String(Math.max(4, z.max)) : '4';
+
+  if (zoomValue < Number(range.min)) {
+    zoomValue = Number(range.min);
+  }
+
+  range.value = String(zoomValue);
+  document.getElementById('zoomVal').textContent =
+    zoomValue.toFixed(1) + '×';
+}
   function applyZoom() {
     if (!currentTrack) return;
     const caps=getCaps();
@@ -201,17 +233,58 @@
     catch { flashOn=false; toast('Flash is unavailable.'); }
   }
   function snapshot() {
-    if (!video.videoWidth) { toast('Camera is not ready yet.'); return; }
-    const scale=zoomValue;
-    const vw=video.videoWidth, vh=video.videoHeight;
-    const sw=vw/scale, sh=vh/scale, sx=(vw-sw)/2, sy=(vh-sh)/2;
-    canvas.width= Math.round(sw); canvas.height=Math.round(sh);
-    ctx.drawImage(video,sx,sy,sw,sh,0,0,canvas.width,canvas.height);
-    canvas.toBlob(async blob=>{
-      if (!blob) { toast('Could not create photo.'); return; }
-      await saveBlob(blob, 'duo-photo-'+Date.now()+'.jpg');
-    },'image/jpeg',Number(document.getElementById('quality').value));
+  if (!video.videoWidth) {
+    toast('Camera is not ready yet.');
+    return;
   }
+
+  const scale = Math.max(1, zoomValue);
+  const vw = video.videoWidth;
+  const vh = video.videoHeight;
+
+  let sw = vw / scale;
+  let sh = vh / scale;
+
+  const ratio = document.getElementById('ratio').value;
+  let target = sw / sh;
+
+  if (ratio === '4:3') target = 4 / 3;
+  else if (ratio === '16:9') target = 16 / 9;
+  else if (ratio === '1:1') target = 1;
+  else if (ratio === 'screen') target = innerWidth / innerHeight;
+
+  if (ratio !== 'source') {
+    if (sw / sh > target) {
+      sw = sh * target;
+    } else {
+      sh = sw / target;
+    }
+  }
+
+  const sx = (vw - sw) / 2;
+  const sy = (vh - sh) / 2;
+
+  canvas.width = Math.round(sw);
+  canvas.height = Math.round(sh);
+
+  ctx.drawImage(
+    video,
+    sx, sy, sw, sh,
+    0, 0, canvas.width, canvas.height
+  );
+
+  canvas.toBlob(async blob => {
+    if (!blob) {
+      toast('Could not create photo.');
+      return;
+    }
+
+    await saveBlob(
+      blob,
+      'duo-photo-' + Date.now() + '.jpg'
+    );
+  }, 'image/jpeg', Number(document.getElementById('quality').value));
+}
   async function saveBlob(blob,name) {
     const file=new File([blob],name,{type:blob.type});
     if (navigator.canShare?.({files:[file]}) && navigator.share) {
@@ -249,6 +322,9 @@
     if (recorder && recording) { recording=false; recorder.stop(); }
   }
   document.getElementById('start').addEventListener('click',startCamera);
+  document.getElementById('fit').addEventListener('change',e=>{
+  video.style.objectFit=e.target.value;
+});
   document.getElementById('switchBtn').addEventListener('click',switchCamera);
   document.getElementById('flashBtn').addEventListener('click',toggleFlash);
   captureBtn.addEventListener('click',()=>mode==='photo'?snapshot():(recording?stopRecording():startRecording()));
@@ -282,6 +358,10 @@
   window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
   if (!window.isSecureContext) document.getElementById('compatNote').textContent='Camera access requires HTTPS. Publish this app to a secure hosting service before opening it.';
+  else {
+  status('Starting camera…');
+  startCamera();
+}
   if (screen.orientation?.lock) { /* Safari may not implement orientation locking; layout adapts to actual orientation. */ }
 })();
 </script>
