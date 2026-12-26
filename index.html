@@ -144,7 +144,7 @@
     if (!navigator.mediaDevices?.getUserMedia) {
       status('Camera unavailable in this browser');
       toast('Open this app in Safari over HTTPS.');
-      return to;
+      return;
     }
     if (cameraStarting) return;
 
