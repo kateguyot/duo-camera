@@ -286,7 +286,7 @@ cameraStarting = true;
       blob,
       'duo-photo-' + Date.now() + '.jpg'
     );
-  }, 'image/jpeg', Number(document.getElementById('quality').value));
+  }, 'image/jpeg', 0.92);
 }
   async function saveBlob(blob,name) {
     const file=new File([blob],name,{type:blob.type});
