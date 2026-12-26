@@ -124,7 +124,7 @@
   const captureLabel = document.getElementById('captureLabel');
   const focusRing = document.getElementById('focusRing');
   let stream = null, facing = 'environment', mode = 'photo', recorder = null, chunks = [], recording = false;
-  let flashOn = false, zoomValue = 1, exposureValue = 0, digitalZoom = 1, currentTrack = null, cameraStarting = false;
+  let flashOn = false, zoomValue = 1, exposureValue = 0, digitalZoom = 1, currentTrack = null, cameraStarting = false, activeFacing = null;
   let lastBlobUrl = null;
 
   function status(s) { statusEl.textContent = s; }
@@ -144,11 +144,13 @@
     if (!navigator.mediaDevices?.getUserMedia) {
       status('Camera unavailable in this browser');
       toast('Open this app in Safari over HTTPS.');
-      return;
+      return to;
     }
     if (cameraStarting) return;
 
-    if (stream && stream.getVideoTracks().some(t=>t.readyState==='live')) {
+    if (stream && activeFacing === facing &&
+    stream.getVideoTracks().some(t=>t.readyState==='live') &&
+    (mode !== 'video' || stream.getAudioTracks().length > 0)) {
   try {
     await video.play();
     message.style.display='none';
@@ -165,6 +167,7 @@ cameraStarting = true;
       });
       video.srcObject=stream;
       currentTrack=stream.getVideoTracks()[0];
+      activeFacing = facing;
       await video.play();
       message.style.display='none';
       status(facing==='environment'?'REAR CAMERA':'FRONT CAMERA');
@@ -351,10 +354,19 @@ cameraStarting = true;
     const u=URL.createObjectURL(f); const w=window.open(u,'_blank'); if(!w)toast('Popup blocked.'); e.target.value='';
   });
   document.addEventListener('visibilitychange',()=>{
-    if(document.hidden && recording) stopRecording();
-    if(document.hidden && stream) { stream.getTracks().forEach(t=>t.stop()); stream=null; currentTrack=null; video.srcObject=null; }
-    if(!document.hidden && !stream) status('Tap OPEN CAMERA to resume');
-  });
+  if (document.hidden && recording) {
+    stopRecording();
+  }
+
+  if (!document.hidden) {
+    if (stream && stream.getVideoTracks().some(t=>t.readyState==='live')) {
+      video.play().catch(()=>{});
+    } else {
+      status('Resuming camera…');
+      startCamera();
+    }
+  }
+});
   window.addEventListener('pagehide',()=>{if(stream)stream.getTracks().forEach(t=>t.stop());});
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('./sw.js').catch(()=>{});
   if (!window.isSecureContext) document.getElementById('compatNote').textContent='Camera access requires HTTPS. Publish this app to a secure hosting service before opening it.';
